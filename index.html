@@ -182,7 +182,7 @@ async function remoteSave(){
   setStatus('保存中…');
   try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',player:me.player,pass:me.pass,data:S})}).then(r=>r.json());
     r.ok?setStatus('保存しました','ok'):setStatus(r.error||'保存に失敗しました','err')}
-  catch(e){setStatus('通信できませんでした。電波の良いところで再度操作してください','err')}
+  catch(e){console.error(e);setStatus('保存できませんでした（'+(e&&e.message||e)+'）','err')}
 }
 const save=()=>{persist();clearTimeout(timer);timer=setTimeout(remoteSave,800)};
 async function login(player,pass){
@@ -193,7 +193,7 @@ async function login(player,pass){
     me={player,pass};try{localStorage.setItem(AUTH,JSON.stringify(me))}catch(e){}
     if(r.isNew||!r.data||!Array.isArray(r.data.chars)){S=merge(r.isNew?null:r.data);render();save();setStatus(r.isNew?'新しいプレイヤーとして登録しました':'新しい形式で保存し直しました','ok')}
     else{S=merge(r.data);persist();render();setStatus('読み込みました','ok')}
-    showWho()}catch(e){setStatus('通信できませんでした','err')}
+    showWho()}catch(e){console.error(e);setStatus('通信できませんでした（'+(e&&e.message||e)+'）。Apps Scriptの公開範囲が「全員」か、ブラウザの追跡防止を確認してください','err')}
 }
 // ===== 計算 =====
 // 各キャラに「職業＋武器」を割り振る。同じ武器は1本だけ。職業はキャラごとのレベルで評価。
