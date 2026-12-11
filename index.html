@@ -38,6 +38,13 @@ label.chk input{width:18px;height:18px;accent-color:#E8B84A}
 .mem{background:#0F1B2D;border:1px solid #2A3D5A;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .role{font-size:12px;font-weight:700;color:#0F1B2D;padding:2px 8px;border-radius:4px}
 .total{font-size:24px;font-weight:900;color:#E8B84A}
+.login{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.login label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#9FB0C8;flex:1 1 140px}
+.login input{min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #2A3D5A;background:#0F1B2D;color:#EAF0F7;font:inherit;font-size:16px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #E8B84A;background:#E8B84A;color:#0F1B2D;font:inherit;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:#E8B84A}
+.status{font-size:12px;color:#9FB0C8;min-height:18px}
+.status.err{color:#F08A7A}.status.ok{color:#7FD6B5}
 </style>
 </head>
 <body>
@@ -45,8 +52,18 @@ label.chk input{width:18px;height:18px;accent-color:#E8B84A}
 <header>
 <div class="eyebrow">DQ WALK PARTY BUILDER</div>
 <h1>パーティ最適化ツール</h1>
-<div class="note">※武器・ボス・数値はサンプルです。手持ちの所持状態と職業レベルはこの端末に保存されます。</div>
+<div class="note">※武器・ボス・数値はサンプルです。手持ちの所持状態と職業レベルは、ログインするとスプレッドシートに保存されます。</div>
 </header>
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2>プレイヤー</h2><span class="sub" id="who">未ログイン（この端末だけに保存）</span></div>
+<form class="login" id="loginForm">
+<label>プレイヤー名<input id="pName" autocomplete="username" maxlength="40" required></label>
+<label>合言葉<input id="pPass" type="password" autocomplete="current-password" maxlength="64" required></label>
+<button class="btn" type="submit">読み込む</button>
+<button class="btn ghost" type="button" id="logout">切り替え</button>
+</form>
+<div class="status" id="status" role="status"></div>
+</div>
 <div class="cols">
 <section class="left">
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>手持ち武器</h2><span class="sub">タップで所持／未所持</span></div><div id="weapons" style="display:flex;flex-direction:column;gap:8px"></div></div>
@@ -79,12 +96,37 @@ const BOSSES=[
 {id:'b',name:'ほこらボスB',weak:['ジバリア','メラ'],resist:['バギ']},
 {id:'c',name:'強敵C',weak:['ヒャド','イオ'],resist:['デイン','ドルマ']}
 ];
-// ===== 状態（端末に保存） =====
-const KEY='dqw-party-v1';
-let S={boss:'a',healer:true,owned:Object.fromEntries(WEAPONS.map(w=>[w.id,true])),lv:{...JOBS}};
-try{const v=JSON.parse(localStorage.getItem(KEY));if(v)S={...S,...v,lv:{...JOBS,...v.lv}}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// ===== 保存先（Apps Script の ウェブアプリURL を入れる） =====
+const API_URL='https://script.google.com/macros/s/AKfycbwmNhiFXNxWW6T1oTqDtK1z09lQBjR1Iydr8ugigW1_socFrb89IVd6t4984CPLcd4MnQ/exec';
+// ===== 状態 =====
+const KEY='dqw-party-v1',AUTH='dqw-party-auth';
+const defaults=()=>({boss:'a',healer:true,owned:Object.fromEntries(WEAPONS.map(w=>[w.id,true])),lv:{...JOBS}});
+const merge=v=>{const d=defaults();return v?{...d,...v,owned:{...d.owned,...v.owned},lv:{...JOBS,...v.lv}}:d};
+let S=defaults(),me=null,timer=null;
+try{S=merge(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+try{me=JSON.parse(localStorage.getItem(AUTH))}catch(e){}
 const $=id=>document.getElementById(id);
+const setStatus=(t,c)=>{const s=$('status');s.textContent=t;s.className='status'+(c?' '+c:'')};
+const showWho=()=>{$('who').textContent=me?me.player+' でログイン中':'未ログイン（この端末だけに保存）'};
+async function remoteSave(){
+if(!API_URL||!me)return;
+setStatus('保存中…');
+try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',player:me.player,pass:me.pass,data:S})}).then(r=>r.json());
+r.ok?setStatus('保存しました','ok'):setStatus(r.error||'保存に失敗しました','err')}catch(e){setStatus('通信できませんでした。電波の良いところで再度操作してください','err')}
+}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(timer);timer=setTimeout(remoteSave,800)};
+async function login(player,pass){
+if(!API_URL){setStatus('保存先URLがまだ設定されていません（この端末だけに保存されます）','err');return}
+setStatus('読み込み中…');
+try{const r=await fetch(API_URL+'?action=load&player='+encodeURIComponent(player)+'&pass='+encodeURIComponent(pass)).then(r=>r.json());
+if(!r.ok){setStatus(r.error||'読み込めませんでした','err');return}
+me={player,pass};try{localStorage.setItem(AUTH,JSON.stringify(me))}catch(e){}
+if(r.isNew){S=defaults();render();save();setStatus('新しいプレイヤーとして登録しました','ok')}
+else{S=merge(r.data);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();setStatus('読み込みました','ok')}
+showWho()}catch(e){setStatus('通信できませんでした','err')}
+}
+$('loginForm').addEventListener('submit',e=>{e.preventDefault();const n=$('pName').value.trim(),p=$('pPass').value;if(n&&p)login(n,p)});
+$('logout').addEventListener('click',()=>{me=null;try{localStorage.removeItem(AUTH);localStorage.removeItem(KEY)}catch(e){}S=defaults();$('pName').value='';$('pPass').value='';showWho();render();setStatus('ログアウトしました。別のプレイヤーで読み込めます')});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const chip=el=>`<span class="chip" style="background:${EL[el]}">${esc(el)}</span>`;
 // ===== 計算 =====
@@ -124,7 +166,8 @@ if(w){S.owned[w.dataset.w]=!S.owned[w.dataset.w];save();render()}
 if(b){S.boss=b.dataset.b;save();render()}});
 document.addEventListener('change',e=>{if(e.target.id==='healer'){S.healer=e.target.checked;save();render()}
 const j=e.target.dataset&&e.target.dataset.j;if(j){S.lv[j]=Math.max(1,Math.min(99,parseInt(e.target.value)||1));save();render()}});
-render();
+render();showWho();
+if(me){$('pName').value=me.player;login(me.player,me.pass)}
 </script>
 </body>
 </html>
