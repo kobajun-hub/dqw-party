@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F1B2D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>DQWパーティ最適化</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0F1B2D;color:#EAF0F7;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:16px}
+header{border-bottom:1px solid #2A3D5A;padding-bottom:12px}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:#E8B84A;font-weight:700}
+h1{margin:4px 0;font-size:24px;font-weight:900}
+.note{font-size:12px;color:#9FB0C8}
+.cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.left{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.right{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.card{background:#16263D;border:1px solid #2A3D5A;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card.gold{border-color:#E8B84A}
+h2{margin:0;font-size:16px}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 10px;border-radius:8px;color:#EAF0F7;border:1px solid #2A3D5A;background:#1B2E49;width:100%;font:inherit;cursor:pointer;text-align:left}
+.row.off{background:#121F33;opacity:.55}
+.chip{font-size:11px;font-weight:700;color:#0F1B2D;border-radius:4px;padding:3px 6px;min-width:44px;text-align:center;white-space:nowrap}
+.sub{font-size:12px;color:#9FB0C8}
+.job{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:13px}
+.job input{width:64px;padding:6px;border-radius:6px;border:1px solid #2A3D5A;background:#0F1B2D;color:#EAF0F7;font:inherit;text-align:right}
+.bar{height:6px;background:#22344F;border-radius:3px;overflow:hidden}
+.bar>span{display:block;height:100%;background:#E8B84A}
+.bosses{display:flex;flex-wrap:wrap;gap:8px}
+.boss{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 14px;border-radius:8px;border:1px solid #2A3D5A;background:#1B2E49;color:#EAF0F7;font:inherit;cursor:pointer}
+.boss.on{background:#E8B84A;border-color:#E8B84A;color:#0F1B2D}
+label.chk{display:flex;align-items:center;gap:8px;font-size:13px;min-height:44px}
+label.chk input{width:18px;height:18px;accent-color:#E8B84A}
+.party{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.party{grid-template-columns:1fr}}
+.mem{background:#0F1B2D;border:1px solid #2A3D5A;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.role{font-size:12px;font-weight:700;color:#0F1B2D;padding:2px 8px;border-radius:4px}
+.total{font-size:24px;font-weight:900;color:#E8B84A}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="eyebrow">DQ WALK PARTY BUILDER</div>
+<h1>パーティ最適化ツール</h1>
+<div class="note">※武器・ボス・数値はサンプルです。手持ちの所持状態と職業レベルはこの端末に保存されます。</div>
+</header>
+<div class="cols">
+<section class="left">
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>手持ち武器</h2><span class="sub">タップで所持／未所持</span></div><div id="weapons" style="display:flex;flex-direction:column;gap:8px"></div></div>
+<div class="card"><h2>職業レベル</h2><div id="jobs" style="display:flex;flex-direction:column;gap:8px"></div></div>
+</section>
+<section class="right">
+<div class="card"><h2>戦う相手</h2><div class="bosses" id="bosses"></div>
+<label class="chk"><input type="checkbox" id="healer">回復役を1人入れる</label></div>
+<div class="card gold"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="font-size:18px">おすすめパーティ</h2><div class="sub">想定ダメージ合計 <span class="total" id="total">0</span> ／ターン</div></div><div class="party" id="party"></div></div>
+<div class="card"><h2>この編成の理由</h2><div id="reasons" style="font-size:13px;color:#C9D5E6;line-height:1.6"></div></div>
+</section>
+</div>
+</div>
+<script>
+// ===== データ（ここを実データに差し替える） =====
+const EL={'メラ':'#E5674B','ヒャド':'#5AB4E5','ギラ':'#F0A23B','バギ':'#5CC98A','イオ':'#C77DE0','デイン':'#E8D24A','ジバリア':'#C29A68','ドルマ':'#9C8FE0','回復':'#7FD6B5'};
+const WEAPONS=[
+{id:'w1',name:'灼炎の剣',type:'片手剣',el:'メラ',power:820,role:'atk',jobs:['バトルマスター','魔法戦士','パラディン']},
+{id:'w2',name:'氷晶の杖',type:'両手杖',el:'ヒャド',power:760,role:'atk',jobs:['大魔道士','賢者']},
+{id:'w3',name:'雷鳴のツメ',type:'ツメ',el:'デイン',power:790,role:'atk',jobs:['ゴッドハンド','レンジャー']},
+{id:'w4',name:'疾風のブーメラン',type:'ブーメラン',el:'バギ',power:700,role:'atk',jobs:['レンジャー','スーパースター']},
+{id:'w5',name:'聖光のスティック',type:'スティック',el:'回復',power:650,role:'heal',jobs:['大神官','賢者','スーパースター']},
+{id:'w6',name:'大地のオノ',type:'オノ',el:'ジバリア',power:840,role:'atk',jobs:['バトルマスター','海賊']},
+{id:'w7',name:'闇夜の鎌',type:'鎌',el:'ドルマ',power:880,role:'atk',jobs:['海賊','パラディン']},
+{id:'w8',name:'爆炎のハンマー',type:'ハンマー',el:'イオ',power:770,role:'atk',jobs:['ゴッドハンド','パラディン']}
+];
+const JOBS={'バトルマスター':70,'賢者':65,'パラディン':58,'レンジャー':62,'魔法戦士':50,'スーパースター':55,'海賊':45,'ゴッドハンド':68,'大魔道士':60,'大神官':64};
+const BOSSES=[
+{id:'a',name:'メガモンA',weak:['ギラ','デイン'],resist:['メラ']},
+{id:'b',name:'ほこらボスB',weak:['ジバリア','メラ'],resist:['バギ']},
+{id:'c',name:'強敵C',weak:['ヒャド','イオ'],resist:['デイン','ドルマ']}
+];
+// ===== 状態（端末に保存） =====
+const KEY='dqw-party-v1';
+let S={boss:'a',healer:true,owned:Object.fromEntries(WEAPONS.map(w=>[w.id,true])),lv:{...JOBS}};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v)S={...S,...v,lv:{...JOBS,...v.lv}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chip=el=>`<span class="chip" style="background:${EL[el]}">${esc(el)}</span>`;
+// ===== 計算 =====
+function solve(){
+const boss=BOSSES.find(b=>b.id===S.boss);
+const mult=el=>boss.weak.includes(el)?1.5:boss.resist.includes(el)?0.6:1;
+const val=(w,j)=>Math.round(w.power*(w.role==='heal'?1:mult(w.el))*(1+((S.lv[j]||1)-50)/100));
+const owned=WEAPONS.filter(w=>S.owned[w.id]);
+const uW=new Set(),uJ=new Set(),party=[];
+const best=list=>{let t=null;list.forEach(w=>{if(uW.has(w.id))return;w.jobs.forEach(j=>{if(uJ.has(j))return;const v=val(w,j);if(!t||v>t.v)t={w,j,v}})});if(t){uW.add(t.w.id);uJ.add(t.j);party.push(t)}};
+if(S.healer)best(owned.filter(w=>w.role==='heal'));
+while(party.length<4){const n=party.length;best(owned.filter(w=>w.role==='atk'));if(party.length===n)break}
+return{boss,mult,party};
+}
+// ===== 描画 =====
+function render(){
+$('weapons').innerHTML=WEAPONS.map(w=>{const o=!!S.owned[w.id];return `<button class="row${o?'':' off'}" data-w="${w.id}" aria-pressed="${o}">${chip(w.el)}<span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">${esc(w.name)}</b><span class="sub">${esc(w.type)}・${w.role==='heal'?'回復':'攻撃'}・威力 ${w.power}</span></span><span style="font-size:12px;font-weight:700;color:${o?'#7FD6B5':'#7D8DA6'}">${o?'所持':'未所持'}</span></button>`}).join('');
+$('jobs').innerHTML=Object.keys(JOBS).map(j=>`<div class="job"><span>${esc(j)}</span><span class="bar"><span style="width:${Math.min(100,S.lv[j])}%"></span></span><input type="number" min="1" max="99" inputmode="numeric" aria-label="${esc(j)}のレベル" data-j="${esc(j)}" value="${S.lv[j]}"></div>`).join('');
+$('bosses').innerHTML=BOSSES.map(b=>`<button class="boss${b.id===S.boss?' on':''}" data-b="${b.id}" aria-pressed="${b.id===S.boss}"><b style="font-size:14px">${esc(b.name)}</b><span style="font-size:12px">弱点 ${b.weak.join('・')}／耐性 ${b.resist.join('・')}</span></button>`).join('');
+$('healer').checked=S.healer;
+const {boss,mult,party}=solve();
+const max=Math.max(1,...party.map(p=>p.v));let total=0;
+$('party').innerHTML=party.map((p,i)=>{const h=p.w.role==='heal',m=mult(p.w.el);if(!h)total+=p.v;
+const tag=h?'':m>1?'弱点 ×1.5':m<1?'耐性 ×0.6':'等倍',tc=m>1?'#7FD6B5':m<1?'#F08A7A':'#C9D5E6',c=h?'#7FD6B5':'#E8B84A';
+return `<div class="mem"><div style="display:flex;justify-content:space-between;align-items:center"><span class="role" style="background:${c}">${h?'回復':'アタッカー'}</span><span class="sub">${i+1}人目</span></div><div style="font-size:17px;font-weight:900">${esc(p.j)} <span class="sub" style="font-size:13px">Lv${S.lv[p.j]}</span></div><div style="display:flex;align-items:center;gap:8px;font-size:14px">${chip(p.w.el)}<span>${esc(p.w.name)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;color:#C9D5E6"><span>${h?'回復量の目安':esc(p.w.type)+'スキル'}</span><b style="color:${tc}">${tag}</b></div><div class="bar"><span style="width:${Math.round(p.v/max*100)}%;background:${c}"></span></div><div class="sub">${h?'1ターン回復 約'+p.v:'1ターン約 '+p.v+' ダメージ'}</div></div>`}).join('');
+$('total').textContent=total;
+const r=[];const hits=party.filter(p=>p.w.role==='atk'&&mult(p.w.el)>1).map(p=>p.w.name);
+r.push(`${boss.name}の弱点は${boss.weak.join('・')}。`+(hits.length?`${hits.join('、')}で弱点を突いています。`:'手持ちに弱点武器がないため、等倍の高威力武器を優先しました。'));
+const res=WEAPONS.filter(w=>S.owned[w.id]&&boss.resist.includes(w.el)).map(w=>w.name);
+if(res.length)r.push(`${res.join('、')}は耐性で通りにくいので外しています。`);
+r.push('武器ごとに装備できる職業の中から、職業レベルが高いほど点数が上がる仕組みで割り振っています。');
+if(party.length<4)r.push(`所持武器が足りず、${party.length}人分しか組めませんでした。`);
+$('reasons').innerHTML=r.map(t=>`<div>・${esc(t)}</div>`).join('');
+}
+document.addEventListener('click',e=>{const w=e.target.closest('[data-w]'),b=e.target.closest('[data-b]');
+if(w){S.owned[w.dataset.w]=!S.owned[w.dataset.w];save();render()}
+if(b){S.boss=b.dataset.b;save();render()}});
+document.addEventListener('change',e=>{if(e.target.id==='healer'){S.healer=e.target.checked;save();render()}
+const j=e.target.dataset&&e.target.dataset.j;if(j){S.lv[j]=Math.max(1,Math.min(99,parseInt(e.target.value)||1));save();render()}});
+render();
+</script>
+</body>
+</html>
