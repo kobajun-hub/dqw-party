@@ -75,7 +75,7 @@ label.chk input{width:18px;height:18px;accent-color:#E8B84A}
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>キャラ別 職業レベル</h2><span class="sub">0＝未転職</span></div><div class="tabs" id="charTabs" role="tablist"></div><label class="sub" style="display:flex;flex-direction:column;gap:4px">キャラ名<input class="cname" id="cname" maxlength="20"></label><div id="jobs" style="display:flex;flex-direction:column;gap:8px"></div></div>
 </section>
 <section class="right">
-<div class="card"><h2>戦う相手</h2><div class="bosses" id="bosses"></div>
+<div class="card"><h2>戦う相手</h2><div class="bosses" id="bosses"></div><div id="bossInfo"></div>
 <label class="chk"><input type="checkbox" id="healer">回復役を1人入れる</label></div>
 <div class="card gold"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="font-size:18px">おすすめパーティ</h2><div class="sub">想定ダメージ合計 <span class="total" id="total">0</span> ／ターン</div></div><div class="party" id="party"></div></div>
 <div class="card"><h2>この編成の理由</h2><div id="reasons" style="font-size:13px;color:#C9D5E6;line-height:1.6"></div></div>
@@ -84,7 +84,7 @@ label.chk input{width:18px;height:18px;accent-color:#E8B84A}
 </div>
 <script>
 // ===== ゲームデータ（武器・ボスはサンプル。ここを実データに差し替える） =====
-const EL={'メラ':'#E5674B','ヒャド':'#5AB4E5','ギラ':'#F0A23B','バギ':'#5CC98A','イオ':'#C77DE0','デイン':'#E8D24A','ジバリア':'#C29A68','ドルマ':'#9C8FE0','回復':'#7FD6B5'};
+const EL={'メラ':'#E5674B','ヒャド':'#5AB4E5','ギラ':'#F0A23B','バギ':'#5CC98A','イオ':'#C77DE0','デイン':'#E8D24A','ジバリア':'#C29A68','ドルマ':'#9C8FE0','ザバ':'#4FB3C8','回復':'#7FD6B5'};
 // 職業: 階級ごとの補正（基本 0.85 / 上級 1.0 / 特級 1.15）
 const TIERS=[
 {name:'基本職',mul:0.85,jobs:['戦士','魔法使い','僧侶','武闘家','盗賊','踊り子']},
@@ -103,10 +103,14 @@ const WEAPONS=[
 {id:'w7',name:'闇夜の鎌',type:'鎌',el:'ドルマ',power:880,role:'atk',jobs:['海賊','パラディン','魔剣士','魔人']},
 {id:'w8',name:'爆炎のハンマー',type:'ハンマー',el:'イオ',power:770,role:'atk',jobs:['武闘家','ゴッドハンド','パラディン','守り人']}
 ];
+// 属性倍率（1.0=等倍、0=無効）。出典: みんドラ / GameWith（2026/12/11時点）
 const BOSSES=[
-{id:'a',name:'メガモンA',weak:['ギラ','デイン'],resist:['メラ']},
-{id:'b',name:'ほこらボスB',weak:['ジバリア','メラ'],resist:['バギ']},
-{id:'c',name:'強敵C',weak:['ヒャド','イオ'],resist:['デイン','ドルマ']}
+{id:'mudo',cat:'メガモン',name:'夢幻の魔王ムドー',until:'1/14まで',note:'★4・特級Lv65制限・HP260万',m:{'メラ':0.2,'ギラ':0.3,'バギ':0.1,'ヒャド':0.4,'イオ':0.1,'デイン':0,'ドルマ':0.2,'ジバリア':1.3,'ザバ':0.2}},
+{id:'jami',cat:'メガモン',name:'幻界の諸侯：ジャミラス',until:'1/14まで',note:'1戦目（鳥系・HP約100万）',m:{'メラ':0.2,'ギラ':0.6,'イオ':0.2,'ヒャド':0.4,'バギ':1.2,'デイン':0.1,'ドルマ':0.2,'ジバリア':0.5,'ザバ':0.8}},
+{id:'gura',cat:'メガモン',name:'幻界の諸侯：グラコス',until:'1/14まで',note:'1戦目（水系・HP約100万）',m:{'メラ':0.1,'ギラ':0.8,'イオ':0.1,'ヒャド':0.4,'バギ':0.4,'デイン':0.2,'ドルマ':0.8,'ジバリア':1.2,'ザバ':0.2}},
+{id:'dura',cat:'メガモン',name:'幻界の諸侯：デュラン',until:'1/14まで',note:'2戦目（悪魔系・HP約140万）',m:{'メラ':0.1,'ギラ':1.2,'イオ':0.3,'ヒャド':0.6,'バギ':0.7,'デイン':0.2,'ドルマ':0.5,'ジバリア':0.1,'ザバ':0.4}},
+{id:'boos',cat:'ほこら',name:'ブースカ',until:'ブースカ編',note:'特級85・けもの系・取り巻き2体も同じ倍率',m:{'メラ':0.1,'ヒャド':0.1,'ギラ':0.7,'バギ':0.7,'イオ':0.1,'デイン':0.1,'ドルマ':0.1,'ジバリア':0.7,'ザバ':0.1}},
+{id:'dbat',cat:'ほこら',name:'D・バトルレックス',until:'ブースカ編',note:'特級75・ドッペル系・HP約36万',m:{'ドルマ':1.2,'デイン':1.0,'イオ':0.8,'メラ':0.6,'バギ':0.6,'ヒャド':0.4,'ジバリア':0.4,'ギラ':0.2,'ザバ':0.2}}
 ];
 // ===== 保存先（Apps Script の ウェブアプリURL） =====
 const API_URL='https://script.google.com/macros/s/AKfycbwmNhiFXNxWW6T1oTqDtK1z09lQBjR1Iydr8ugigW1_socFrb89IVd6t4984CPLcd4MnQ/exec';
@@ -114,11 +118,11 @@ const API_URL='https://script.google.com/macros/s/AKfycbwmNhiFXNxWW6T1oTqDtK1z09
 const KEY='dqw-party-v2',AUTH='dqw-party-auth';
 const NCHAR=4;
 const emptyLv=()=>Object.fromEntries(ALL_JOBS.map(j=>[j,0]));
-const defaults=()=>({boss:'a',healer:true,tab:0,
+const defaults=()=>({boss:'mudo',healer:true,tab:0,
   owned:Object.fromEntries(WEAPONS.map(w=>[w.id,true])),
   chars:['主人公','仲間1','仲間2','仲間3'].map(name=>({name,lv:emptyLv()}))});
 const merge=v=>{const d=defaults();if(!v||!Array.isArray(v.chars))return d;
-  return{...d,boss:v.boss||d.boss,healer:v.healer!==false,tab:0,owned:{...d.owned,...v.owned},
+  return{...d,boss:BOSSES.some(b=>b.id===v.boss)?v.boss:d.boss,healer:v.healer!==false,tab:0,owned:{...d.owned,...v.owned},
     chars:d.chars.map((c,i)=>{const o=v.chars[i]||{};return{name:String(o.name||c.name).slice(0,20),lv:{...c.lv,...(o.lv||{})}}})}};
 let S=defaults(),me=null,timer=null;
 try{S=merge(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
@@ -151,7 +155,7 @@ async function login(player,pass){
 // 各キャラに「職業＋武器」を割り振る。同じ武器は1本だけ。職業はキャラごとのレベルで評価。
 function solve(){
   const boss=BOSSES.find(b=>b.id===S.boss);
-  const mult=el=>boss.weak.includes(el)?1.5:boss.resist.includes(el)?0.6:1;
+  const mult=el=>el in boss.m?boss.m[el]:1;
   const owned=WEAPONS.filter(w=>S.owned[w.id]);
   // キャラ×武器ごとに、そのキャラが使える一番良い職業を先に求める
   const best=S.chars.map(c=>Object.fromEntries(owned.map(w=>{
@@ -182,23 +186,26 @@ function render(){
   const c=S.chars[S.tab];
   if(document.activeElement!==$('cname'))$('cname').value=c.name;
   $('jobs').innerHTML=TIERS.map(t=>`<div class="tier">${t.name}</div>`+t.jobs.map(j=>`<div class="job"><span>${esc(j)}</span><span class="bar"><span style="width:${Math.min(100,c.lv[j])}%"></span></span><input type="number" min="0" max="99" inputmode="numeric" aria-label="${esc(c.name)}の${esc(j)}のレベル" data-j="${esc(j)}" value="${c.lv[j]}"></div>`).join('')).join('');
-  $('bosses').innerHTML=BOSSES.map(b=>`<button class="boss${b.id===S.boss?' on':''}" data-b="${b.id}" aria-pressed="${b.id===S.boss}"><b style="font-size:14px">${esc(b.name)}</b><span style="font-size:12px">弱点 ${b.weak.join('・')}／耐性 ${b.resist.join('・')}</span></button>`).join('');
+  const weakOf=b=>Object.entries(b.m).filter(([,v])=>v>=1.1).sort((x,y)=>y[1]-x[1]).map(([k,v])=>k+'×'+v.toFixed(1)).join('・')||'なし';
+  $('bosses').innerHTML=BOSSES.map(b=>`<button class="boss${b.id===S.boss?' on':''}" data-b="${b.id}" aria-pressed="${b.id===S.boss}"><span style="font-size:11px;font-weight:700">${esc(b.cat)}・${esc(b.until)}</span><b style="font-size:14px">${esc(b.name)}</b><span style="font-size:12px">弱点 ${esc(weakOf(b))}</span></button>`).join('');
+  const cur=BOSSES.find(b=>b.id===S.boss);
+  $('bossInfo').innerHTML=`<div class="sub">${esc(cur.note)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${Object.keys(EL).filter(k=>k!=='回復').map(k=>{const v=k in cur.m?cur.m[k]:1;const c=v>=1.1?'#7FD6B5':v===0?'#7D8DA6':v<=0.7?'#F08A7A':'#C9D5E6';return `<span style="font-size:12px;display:inline-flex;align-items:center;gap:4px">${chip(k)}<b style="color:${c}">${v===0?'無効':'×'+v.toFixed(1)}</b></span>`}).join('')}</div>`;
   $('healer').checked=S.healer;
   const {boss,mult,plan}=solve();
   const vals=plan.filter(Boolean).map(p=>p.v);const max=Math.max(1,...vals);let total=0;
   $('party').innerHTML=S.chars.map((ch,i)=>{const p=plan[i];
     if(!p)return `<div class="mem"><div style="display:flex;justify-content:space-between"><span class="role" style="background:#7D8DA6">未設定</span><span class="sub">${esc(ch.name)}</span></div><div class="sub">使える職業×武器の組み合わせがありません。職業レベルか所持武器を確認してください。</div></div>`;
     const h=p.w.role==='heal',m=mult(p.w.el);if(!h)total+=p.v;
-    const tag=h?'':m>1?'弱点 ×1.5':m<1?'耐性 ×0.6':'等倍',tc=m>1?'#7FD6B5':m<1?'#F08A7A':'#C9D5E6',col=h?'#7FD6B5':'#E8B84A';
+    const tag=h?'':m===0?'無効':(m>=1.1?'弱点 ':m<=0.7?'耐性 ':'')+'×'+m.toFixed(1),tc=m>=1.1?'#7FD6B5':m<=0.7?'#F08A7A':'#C9D5E6',col=h?'#7FD6B5':'#E8B84A';
     return `<div class="mem"><div style="display:flex;justify-content:space-between;align-items:center"><span class="role" style="background:${col}">${h?'回復':'アタッカー'}</span><span class="sub">${esc(ch.name)}</span></div><div style="font-size:17px;font-weight:900">${esc(p.j)} <span class="sub" style="font-size:13px">${JOB_TIER[p.j].name} Lv${p.lv}</span></div><div style="display:flex;align-items:center;gap:8px;font-size:14px">${chip(p.w.el)}<span>${esc(p.w.name)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;color:#C9D5E6"><span>${h?'回復量の目安':esc(p.w.type)+'スキル'}</span><b style="color:${tc}">${tag}</b></div><div class="bar"><span style="width:${Math.round(p.v/max*100)}%;background:${col}"></span></div><div class="sub">${h?'1ターン回復 約'+p.v:'1ターン約 '+p.v+' ダメージ'}</div></div>`}).join('');
   $('total').textContent=total;
   const r=[];const ps=plan.filter(Boolean);
   if(!ps.length){r.push('職業レベルがすべて0です。「キャラ別 職業レベル」に、各キャラが転職済みの職業のレベルを入れてください。')}
   else{
-    const hits=ps.filter(p=>p.w.role==='atk'&&mult(p.w.el)>1).map(p=>p.w.name);
-    r.push(`${boss.name}の弱点は${boss.weak.join('・')}。`+(hits.length?`${hits.join('、')}で弱点を突いています。`:'手持ちに弱点武器がないため、等倍の高威力武器を優先しました。'));
-    const res=WEAPONS.filter(w=>S.owned[w.id]&&boss.resist.includes(w.el)).map(w=>w.name);
-    if(res.length)r.push(`${res.join('、')}は耐性で通りにくいので外しています。`);
+    const hits=ps.filter(p=>p.w.role==='atk'&&mult(p.w.el)>=1.1).map(p=>p.w.name);
+    r.push(`${boss.name}の弱点は${weakOf(boss)}。`+(hits.length?`${hits.join('、')}で弱点を突いています。`:'手持ちに弱点武器がないため、倍率×威力が一番高くなる武器を優先しました。'));
+    const res=WEAPONS.filter(w=>S.owned[w.id]&&w.role==='atk'&&mult(w.el)<=0.4).map(w=>w.name);
+    if(res.length)r.push(`${res.join('、')}は大きく軽減されるので、優先度を下げています。`);
     r.push('キャラごとの職業レベルと職業の階級（基本＜上級＜特級）で点数を出し、4人の合計が一番高くなる組み合わせを探しています。');
   }
   $('reasons').innerHTML=r.map(t=>`<div>・${esc(t)}</div>`).join('');
