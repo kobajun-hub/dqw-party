@@ -22,6 +22,20 @@ h1{margin:4px 0;font-size:24px;font-weight:900}
 h2{margin:0;font-size:16px}
 .row{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 10px;border-radius:8px;color:#EAF0F7;border:1px solid #2A3D5A;background:#1B2E49;width:100%;font:inherit;cursor:pointer;text-align:left}
 .row.off{background:#121F33;opacity:.55}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.wt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:96px;padding:10px;border-radius:10px;border:1px solid #2A3D5A;background:#1B2E49;color:#EAF0F7;font:inherit;text-align:left;cursor:pointer}
+.wt.off{background:#121F33;border-color:#1E2D44}.wt.off .wico,.wt.off .wname{opacity:.5}
+.wt .wico{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;background:#0F1B2D;border:1px solid #2A3D5A}
+.wt .wico svg{width:26px;height:26px;fill:none;stroke:#EAF0F7;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.wt .chk{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:6px;border:1.5px solid #4A5D7A;display:grid;place-items:center}
+.wt.on .chk{background:#E8B84A;border-color:#E8B84A}
+.wt .chk svg{width:14px;height:14px;fill:none;stroke:#0F1B2D;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.wname{font-size:13px;font-weight:700;line-height:1.3}
+.frow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.fchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 10px;border-radius:999px;border:1px solid #2A3D5A;background:#1B2E49;color:#EAF0F7;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.fchip svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fchip.on{background:#E8B84A;border-color:#E8B84A;color:#0F1B2D;font-weight:700}
+.wsearch{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid #2A3D5A;background:#0F1B2D;color:#EAF0F7;font:inherit;font-size:16px;width:100%}
 .chip{font-size:11px;font-weight:700;color:#0F1B2D;border-radius:4px;padding:3px 6px;min-width:44px;text-align:center;white-space:nowrap}
 .sub{font-size:12px;color:#9FB0C8}
 .job{display:grid;grid-template-columns:118px minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:13px}
@@ -71,7 +85,16 @@ label.chk input{width:18px;height:18px;accent-color:#E8B84A}
 </div>
 <div class="cols">
 <section class="left">
-<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>手持ち武器</h2><span class="sub">タップで所持／未所持</span></div><div id="weapons" style="display:flex;flex-direction:column;gap:8px"></div></div>
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>手持ち武器</h2><span class="sub" id="wcount"></span></div>
+<input class="wsearch" id="wq" type="search" placeholder="武器名で検索" aria-label="武器名で検索">
+<div class="frow" id="ftype" aria-label="武器種で絞り込み"></div>
+<div class="frow" id="fel" aria-label="属性で絞り込み"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+<label class="chk" style="min-height:40px"><input type="checkbox" id="fown">所持のみ表示</label>
+<span class="sub">タップで所持／未所持</span></div>
+<div class="wgrid" id="weapons"></div>
+</div>
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>キャラ別 職業レベル</h2><span class="sub">0＝未転職</span></div><div class="tabs" id="charTabs" role="tablist"></div><label class="sub" style="display:flex;flex-direction:column;gap:4px">キャラ名<input class="cname" id="cname" maxlength="20"></label><div id="jobs" style="display:flex;flex-direction:column;gap:8px"></div></div>
 </section>
 <section class="right">
@@ -112,6 +135,27 @@ const BOSSES=[
 {id:'boos',cat:'ほこら',name:'ブースカ',until:'ブースカ編',note:'特級85・けもの系・取り巻き2体も同じ倍率',m:{'メラ':0.1,'ヒャド':0.1,'ギラ':0.7,'バギ':0.7,'イオ':0.1,'デイン':0.1,'ドルマ':0.1,'ジバリア':0.7,'ザバ':0.1}},
 {id:'dbat',cat:'ほこら',name:'D・バトルレックス',until:'ブースカ編',note:'特級75・ドッペル系・HP約36万',m:{'ドルマ':1.2,'デイン':1.0,'イオ':0.8,'メラ':0.6,'バギ':0.6,'ヒャド':0.4,'ジバリア':0.4,'ギラ':0.2,'ザバ':0.2}}
 ];
+// 武器種アイコン（オリジナルの線画）
+const ICON={
+'片手剣':'<path d="M15 3h6v6l-10 10-6-6z"/><path d="M8 14l-5 5 2 2 5-5"/><path d="M6 11l7 7"/>',
+'両手剣':'<path d="M14 2h8v8L11 21 3 13z"/><path d="M7 15l-5 5 2 2 5-5"/><path d="M5 11l8 8"/>',
+'短剣':'<path d="M16 4h4v4l-7 7-4-4z"/><path d="M9 13l-5 5 2 2 5-5"/><path d="M8 11l5 5"/>',
+'ヤリ':'<path d="M21 3l-5 1 1 3 3 1z"/><path d="M17 7L3 21"/><path d="M15 6l3 3"/>',
+'オノ':'<path d="M6 21L18 6"/><path d="M13 4c3-2 7 0 8 3-2 0-4 2-5 4z"/>',
+'ハンマー':'<path d="M5 21l9-9"/><rect x="11" y="3" width="10" height="7" rx="1" transform="rotate(45 16 6.5)"/>',
+'ツメ':'<path d="M6 20c2-6 5-11 10-15"/><path d="M10 21c2-5 5-9 9-12"/><path d="M4 15c2-5 5-8 8-10"/>',
+'ムチ':'<path d="M4 20l3-3"/><path d="M7 17c4-1 3-6 7-7s4 4 7 2"/>',
+'ブーメラン':'<path d="M4 20L12 4l8 16-8-6z"/>',
+'弓':'<path d="M6 3c8 3 8 15 0 18"/><path d="M6 3v18"/><path d="M3 12h16l-3-3M19 12l-3 3"/>',
+'両手杖':'<path d="M5 21L16 8"/><circle cx="18" cy="6" r="3"/><path d="M18 1v2M23 6h-2"/>',
+'スティック':'<path d="M5 21l9-10"/><path d="M17 3l1.2 2.6L21 6l-2 2 .5 3L17 9.6 14.5 11l.5-3-2-2 2.8-.4z"/>',
+'扇':'<path d="M12 21L4 8a10 10 0 0 1 16 0z"/><path d="M12 21L9 6M12 21l3-15"/>',
+'鎌':'<path d="M7 21L17 4"/><path d="M17 4c-5-1-10 1-12 5 4-2 8-2 11 0"/>',
+'棍':'<path d="M4 20L20 4"/><path d="M6 16l2 2M16 6l2 2"/>'
+};
+const DEF_ICON='<circle cx="12" cy="12" r="7"/>';
+const ico=t=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]||DEF_ICON}</svg>`;
+let F={q:'',type:'',el:'',own:false};
 // ===== 保存先（Apps Script の ウェブアプリURL） =====
 const API_URL='https://script.google.com/macros/s/AKfycbwmNhiFXNxWW6T1oTqDtK1z09lQBjR1Iydr8ugigW1_socFrb89IVd6t4984CPLcd4MnQ/exec';
 // ===== 状態 =====
@@ -181,7 +225,15 @@ function solve(){
 }
 // ===== 描画 =====
 function render(){
-  $('weapons').innerHTML=WEAPONS.map(w=>{const o=!!S.owned[w.id];return `<button class="row${o?'':' off'}" data-w="${w.id}" aria-pressed="${o}">${chip(w.el)}<span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">${esc(w.name)}</b><span class="sub">${esc(w.type)}・${w.role==='heal'?'回復':'攻撃'}・威力 ${w.power}</span></span><span style="font-size:12px;font-weight:700;color:${o?'#7FD6B5':'#7D8DA6'}">${o?'所持':'未所持'}</span></button>`}).join('');
+  const types=[...new Set(WEAPONS.map(w=>w.type))];
+  $('ftype').innerHTML=[['','すべて']].concat(types.map(t=>[t,t])).map(([v,l])=>`<button class="fchip${F.type===v?' on':''}" data-ft="${esc(v)}" aria-pressed="${F.type===v}">${v?ico(v):''}${esc(l)}</button>`).join('');
+  const els=[...new Set(WEAPONS.map(w=>w.el))];
+  $('fel').innerHTML=[['','全属性']].concat(els.map(e=>[e,e])).map(([v,l])=>`<button class="fchip${F.el===v?' on':''}" data-fe="${esc(v)}" aria-pressed="${F.el===v}">${v?`<span style="width:10px;height:10px;border-radius:50%;background:${EL[v]}"></span>`:''}${esc(l)}</button>`).join('');
+  $('fown').checked=F.own;
+  const list=WEAPONS.filter(w=>(!F.type||w.type===F.type)&&(!F.el||w.el===F.el)&&(!F.own||S.owned[w.id])&&(!F.q||w.name.includes(F.q)));
+  const nOwn=WEAPONS.filter(w=>S.owned[w.id]).length;
+  $('wcount').textContent=`所持 ${nOwn} / ${WEAPONS.length}　表示 ${list.length}`;
+  $('weapons').innerHTML=list.length?list.map(w=>{const o=!!S.owned[w.id];return `<button class="wt${o?' on':' off'}" data-w="${w.id}" aria-pressed="${o}" aria-label="${esc(w.name)}（${o?'所持':'未所持'}）"><span class="chk">${o?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>':''}</span><span class="wico">${ico(w.type)}</span><span class="wname">${esc(w.name)}</span><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${chip(w.el)}<span class="sub">${esc(w.type)}・威力${w.power}</span></span></button>`}).join(''):'<div class="sub">条件に合う武器がありません</div>';
   $('charTabs').innerHTML=S.chars.map((c,i)=>`<button class="tab${i===S.tab?' on':''}" role="tab" aria-selected="${i===S.tab}" data-t="${i}">${esc(c.name||('キャラ'+(i+1)))}</button>`).join('');
   const c=S.chars[S.tab];
   if(document.activeElement!==$('cname'))$('cname').value=c.name;
@@ -210,11 +262,16 @@ function render(){
   }
   $('reasons').innerHTML=r.map(t=>`<div>・${esc(t)}</div>`).join('');
 }
-document.addEventListener('click',e=>{const w=e.target.closest('[data-w]'),b=e.target.closest('[data-b]'),t=e.target.closest('[data-t]');
+document.addEventListener('click',e=>{const ft=e.target.closest('[data-ft]'),fe=e.target.closest('[data-fe]');
+  if(ft){F.type=ft.dataset.ft;render();return}
+  if(fe){F.el=fe.dataset.fe;render();return}
+  const w=e.target.closest('[data-w]'),b=e.target.closest('[data-b]'),t=e.target.closest('[data-t]');
   if(w){S.owned[w.dataset.w]=!S.owned[w.dataset.w];save();render()}
   if(b){S.boss=b.dataset.b;save();render()}
   if(t){S.tab=+t.dataset.t;persist();render()}});
-document.addEventListener('change',e=>{if(e.target.id==='healer'){S.healer=e.target.checked;save();render()}
+document.addEventListener('input',e=>{if(e.target.id==='wq'){F.q=e.target.value.trim();render()}});
+document.addEventListener('change',e=>{if(e.target.id==='fown'){F.own=e.target.checked;render();return}
+  if(e.target.id==='healer'){S.healer=e.target.checked;save();render()}
   const j=e.target.dataset&&e.target.dataset.j;if(j){S.chars[S.tab].lv[j]=Math.max(0,Math.min(99,parseInt(e.target.value)||0));save();render()}
   if(e.target.id==='cname'){S.chars[S.tab].name=e.target.value.trim().slice(0,20)||('キャラ'+(S.tab+1));save();render()}});
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();const n=$('pName').value.trim(),p=$('pPass').value;if(n&&p)login(n,p)});
