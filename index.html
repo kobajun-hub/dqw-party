@@ -64,6 +64,9 @@ label.chk input{width:18px;height:18px;accent-color:#E8B84A}
 .btn.ghost{background:transparent;color:#E8B84A}
 .status{font-size:12px;color:#9FB0C8;min-height:18px}
 .status.err{color:#F08A7A}.status.ok{color:#7FD6B5}
+.mrow{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:10px;border-radius:8px;background:#0F1B2D;border:1px solid #2A3D5A}
+.ok{color:#7FD6B5;font-weight:700}.ng{color:#F08A7A;font-weight:700}
+.meter{height:8px;background:#22344F;border-radius:4px;overflow:hidden}.meter>span{display:block;height:100%;background:#7FD6B5}
 </style>
 </head>
 <body>
@@ -100,6 +103,7 @@ label.chk input{width:18px;height:18px;accent-color:#E8B84A}
 <section class="right">
 <div class="card"><h2>戦う相手</h2><div class="bosses" id="bosses"></div><div id="bossInfo"></div>
 <label class="chk"><input type="checkbox" id="healer">回復役を1人入れる</label></div>
+<div class="card" id="metaCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2>定番パーティ（攻略サイトより）</h2><span class="sub">あなたの手持ちでの再現度</span></div><div class="frow" id="metaTabs"></div><div id="metaBody" style="display:flex;flex-direction:column;gap:8px"></div></div>
 <div class="card gold"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="font-size:18px">おすすめパーティ</h2><div class="sub">想定ダメージ合計 <span class="total" id="total">0</span> ／ターン</div></div><div class="party" id="party"></div></div>
 <div class="card"><h2>この編成の理由</h2><div id="reasons" style="font-size:13px;color:#C9D5E6;line-height:1.6"></div></div>
 </section>
@@ -150,6 +154,65 @@ const ICON={
 const DEF_ICON='<circle cx="12" cy="12" r="7"/>';
 const ico=t=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]||DEF_ICON}</svg>`;
 let F={q:'',type:'',el:'',own:false};
+
+// 定番パーティ（攻略サイト掲載の編成。2026/12/10〜11時点）
+// weapons: 必要な武器のグループ（グループ内はどれか1本でOK）。job:null は自由枠
+const META={
+mudo:[
+ {name:'勇者のつるぎで1〜2ターン',src:'GameWith',url:'https://gamewith.jp/dq-walk/article/show/590700',members:[
+  {job:'守り人',role:'補助',weapons:[['魔王の剣']],note:'青の衝撃でバフ解除と再行動。特盛一丁！で魔人の攻撃力UP、2ターン目はおうえん'},
+  {job:'ゴッドハンド',role:'補助',weapons:[['はてんの月輪','ケキちゃん']],note:'風切りのロンドで魔人の会心ダメージUP'},
+  {job:'魔人',role:'攻撃',weapons:[['勇者のつるぎ']],note:'勇者の軌跡→根絶やし→全身全霊斬り。継承はクロノスソードも候補'},
+  {job:'大神官',role:'補助',weapons:[['ラッキーフォーチュン']],note:'1ターン目に魔人へアンコール。魔人の左隣に置く'}]},
+ {name:'とこしえの杖で2ターン（一部のみ判明）',src:'GameWith',url:'https://gamewith.jp/dq-walk/article/show/590700',members:[
+  {job:'守り人',role:'補助',weapons:[],note:'行動①'},
+  {job:'大神官',role:'補助',weapons:[],note:'行動②'},
+  {job:'時渡りの剣士',role:'補助',weapons:[],note:'行動③'},
+  {job:'大魔道士',role:'攻撃',weapons:[['とこしえの杖']],note:'行動④で火力役'}]}
+],
+boos:[
+ {name:'魔王の剣×祖竜【理】の銃剣で1ターン',src:'GameWith',url:'https://gamewith.jp/dq-walk/article/show/594045',members:[
+  {job:'時渡りの剣士',role:'補助',weapons:[['勇者のつるぎ']],note:'魔人に特盛一丁！。いきなりスキルを奪取'},
+  {job:'大神官',role:'補助',weapons:[['神謀りの螺槍']],note:'魔人にアンコール。全員を確定先制させる'},
+  {job:'魔人',role:'攻撃',weapons:[['魔王の剣'],['祖竜【理】の銃剣']],note:'天超えし竜牙×3'},
+  {job:null,role:'補助',weapons:[['大太刀・桃源郷']],note:'陶酔でいきなりスキルを止める（職業自由）'}]},
+ {name:'女神ペルセリアのつえで1〜2ターン',src:'GameWith',url:'https://gamewith.jp/dq-walk/article/show/594045',members:[
+  {job:'ニンジャ',role:'補助',weapons:[['神謀りの螺槍']],note:'メガンテか自爆'},
+  {job:'時渡りの剣士',role:'補助',weapons:[['勇者のつるぎ']],note:'メガンテ・自爆・メガザルから'},
+  {job:'守り人',role:'補助',weapons:[['ダーマの神杖']],note:'大魔道士にダーマの祈り'},
+  {job:'大魔道士',role:'攻撃',weapons:[['女神ペルセリアのつえ']],note:'ラブ・ストリーム'}]},
+ {name:'回復2人の長期戦',src:'GameWith',url:'https://gamewith.jp/dq-walk/article/show/594045',members:[
+  {job:'守り人',role:'回復',weapons:[],note:''},{job:'ゴッドハンド',role:'攻撃',weapons:[],note:''},
+  {job:'魔人',role:'攻撃',weapons:[],note:''},{job:'大神官',role:'回復',weapons:[],note:''}]}
+],
+dbat:[
+ {name:'祖竜【理】の銃剣で1ターン',src:'GameWith',url:'https://gamewith.jp/dq-walk/article/show/578268',members:[
+  {job:'大神官',role:'補助',weapons:[['はてんの月輪','ケキちゃん']],note:'風斬りのロンド'},
+  {job:'魔人',role:'攻撃',weapons:[['祖竜【理】の銃剣']],note:'天超えし竜牙（ゾーン確定会心）'},
+  {job:null,role:'自由',weapons:[],note:'先制されるならいきなりピオリム'},
+  {job:null,role:'自由',weapons:[],note:''}]},
+ {name:'回復2人の長期戦',src:'GameWith',url:'https://gamewith.jp/dq-walk/article/show/578268',members:[
+  {job:'守り人',role:'回復',weapons:[],note:''},{job:'ゴッドハンド',role:'攻撃',weapons:[],note:''},
+  {job:'魔人',role:'攻撃',weapons:[],note:''},{job:'大神官',role:'回復',weapons:[],note:''}]}
+]};
+// 手持ちとの照合：キャラの並べ替えを全通り試し、職業と武器が一番そろう割り当てを探す
+function matchMeta(pt){
+  const byName={};WEAPONS.forEach(w=>{byName[w.name]=w});
+  const own=n=>byName[n]&&S.owned[byName[n].id];
+  const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).map(r=>[x,...r]));
+  let best=null;
+  perms([0,1,2,3]).forEach(order=>{
+    let sc=0;const rows=pt.members.map((m,k)=>{const c=S.chars[order[k]];
+      const lv=m.job?(c.lv[m.job]||0):null;const jobOk=m.job?lv>0:true;
+      const ws=m.weapons.map(g=>{const hit=g.find(own);return{need:g,hit}});
+      sc+=(jobOk?2:0)+(m.job?lv/100:0)+ws.filter(x=>x.hit).length*2;
+      return{m,c,lv,jobOk,ws}});
+    if(!best||sc>best.sc)best={sc,rows}});
+  const need=pt.members.reduce((a,m)=>a+(m.job?1:0)+m.weapons.length,0);
+  const got=best.rows.reduce((a,r)=>a+(r.m.job&&r.jobOk?1:0)+r.ws.filter(x=>x.hit).length,0);
+  return{rows:best.rows,need,got};
+}
+let MI=0;
 // ===== 保存先（Apps Script の ウェブアプリURL） =====
 const API_URL='https://script.google.com/macros/s/AKfycbwmNhiFXNxWW6T1oTqDtK1z09lQBjR1Iydr8ugigW1_socFrb89IVd6t4984CPLcd4MnQ/exec';
 // ===== 状態 =====
@@ -238,6 +301,19 @@ function render(){
   $('bosses').innerHTML=BOSSES.map(b=>`<button class="boss${b.id===S.boss?' on':''}" data-b="${b.id}" aria-pressed="${b.id===S.boss}"><span style="font-size:11px;font-weight:700">${esc(b.cat)}・${esc(b.until)}</span><b style="font-size:14px">${esc(b.name)}</b><span style="font-size:12px">弱点 ${esc(weakOf(b))}</span></button>`).join('');
   const cur=BOSSES.find(b=>b.id===S.boss);
   $('bossInfo').innerHTML=`<div class="sub">${esc(cur.note)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${Object.keys(EL).filter(k=>k!=='回復'&&k!=='無').map(k=>{const v=k in cur.m?cur.m[k]:1;const c=v>=1.1?'#7FD6B5':v===0?'#7D8DA6':v<=0.7?'#F08A7A':'#C9D5E6';return `<span style="font-size:12px;display:inline-flex;align-items:center;gap:4px">${chip(k)}<b style="color:${c}">${v===0?'無効':'×'+v.toFixed(1)}</b></span>`}).join('')}</div>`;
+
+  const pts=META[S.boss]||[];if(MI>=pts.length)MI=0;
+  if(!pts.length){$('metaTabs').innerHTML='';$('metaBody').innerHTML='<div class="sub">このボスの定番パーティは、攻略サイトでまだ公開されていません（準備中）。下の自動計算を参考にしてください。</div>'}
+  else{
+    $('metaTabs').innerHTML=pts.map((pt,i)=>`<button class="fchip${i===MI?' on':''}" data-mi="${i}" aria-pressed="${i===MI}">${esc(pt.name)}</button>`).join('');
+    const pt=pts[MI],r=matchMeta(pt),pct=r.need?Math.round(r.got/r.need*100):100;
+    $('metaBody').innerHTML=`<div style="display:flex;align-items:center;gap:10px"><b style="font-size:20px;color:#E8B84A">${pct}%</b><div class="meter" style="flex:1"><span style="width:${pct}%"></span></div><span class="sub">${r.got}/${r.need} そろっている</span></div>`+
+    r.rows.map((x,i)=>{const m=x.m;
+      const jobTxt=m.job?`${esc(m.job)} → ${x.jobOk?`<span class="ok">${esc(x.c.name)} Lv${x.lv}</span>`:`<span class="ng">未転職</span>`}`:'職業は自由';
+      const wTxt=x.ws.length?x.ws.map(w=>w.hit?`<span class="ok">✓ ${esc(w.hit)}</span>`:`<span class="ng">✗ ${esc(w.need.join(' / '))}</span>`).join('　'):'<span class="sub">武器の指定なし</span>';
+      return `<div class="mrow"><b style="font-size:16px;color:#E8B84A">${i+1}</b><div style="display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(m.role)}</b>　${jobTxt}</div><div style="font-size:13px">${wTxt}</div>${m.note?`<div class="sub">${esc(m.note)}</div>`:''}</div></div>`}).join('')+
+    `<div class="sub">出典：<a href="${pt.url}" target="_blank" rel="noopener">${esc(pt.src)}の攻略記事</a>（2026/12/10〜11時点）。行動順・スキルの詳細は出典を確認してください。</div>`;
+  }
   $('healer').checked=S.healer;
   const {boss,mult,plan}=solve();
   const vals=plan.filter(Boolean).map(p=>p.v);const max=Math.max(1,...vals);let total=0;
@@ -258,12 +334,13 @@ function render(){
   }
   $('reasons').innerHTML=r.map(t=>`<div>・${esc(t)}</div>`).join('');
 }
-document.addEventListener('click',e=>{const ft=e.target.closest('[data-ft]'),fe=e.target.closest('[data-fe]');
+document.addEventListener('click',e=>{const mi=e.target.closest('[data-mi]');if(mi){MI=+mi.dataset.mi;render();return}
+  const ft=e.target.closest('[data-ft]'),fe=e.target.closest('[data-fe]');
   if(ft){F.type=ft.dataset.ft;render();return}
   if(fe){F.el=fe.dataset.fe;render();return}
   const w=e.target.closest('[data-w]'),b=e.target.closest('[data-b]'),t=e.target.closest('[data-t]');
   if(w){S.owned[w.dataset.w]=!S.owned[w.dataset.w];save();render()}
-  if(b){S.boss=b.dataset.b;save();render()}
+  if(b){S.boss=b.dataset.b;MI=0;save();render()}
   if(t){S.tab=+t.dataset.t;persist();render()}});
 document.addEventListener('input',e=>{if(e.target.id==='wq'){F.q=e.target.value.trim();render()}});
 document.addEventListener('change',e=>{if(e.target.id==='fown'){F.own=e.target.checked;render();return}
